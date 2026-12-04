@@ -110,3 +110,25 @@
   - Блок `location /app/` в файле `/etc/nginx/sites-available/devops-site`.
   - Директива `proxy_pass http://127.0.0.1:5000/;` (со слешем на конце для отсечения префикса `/app/`).
   - Проброс заголовков: `Host $host`, `X-Real-IP $remote_addr`, `X-Forwarded-For $proxy_add_x_forwarded_for`, `X-Forwarded-Proto $scheme`.
+
+## 10. Ansible
+
+Проект находится в каталоге `ansible/`. Управляющий узел — Ubuntu в WSL.
+Управляемый узел — Ubuntu Server 24.04 на VM `devops-vm` (Host-only 192.168.56.101).
+В `inventory/bootstrap.ini` указан фактический первичный пользователь `le`.
+В `inventory/prod.ini` указан `devops`. SSH использует локальный ключ `~/.ssh/devops_vm`.
+
+Роль `base` устанавливает Docker Engine из официального репозитория.
+`ssh` настраивает пользователя, открытый ключ, sudo, sshd и UFW.
+`nginx` включает reverse proxy на порту 80. `app` загружает
+`ghcr.io/fryzux/devops-ci-app:7c752088a6373a8c81dc2017a4eef639cb437978`, публикует контейнер на 127.0.0.1:5000
+и проверяет `/health`.
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+ansible-playbook site.yml
+ansible-playbook verify.yml
+curl -fsS http://192.168.56.101/health
+```
